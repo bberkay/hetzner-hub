@@ -4,6 +4,8 @@ const summary = document.getElementById('summary');
 const hub = document.getElementById('hub');
 
 const REFRESH_MS = 5 * 60_000;
+// How many commits the popup lists when none of them are new.
+const RECENT_COUNT = 10;
 const MASK = '••••••••';
 
 // Icon shapes are constants from this file, never config data.
@@ -206,7 +208,7 @@ popup.addEventListener('click', (event) => {
 });
 
 function openPopup(tracker) {
-    const commits = tracker.unseen;
+    const commits = tracker.unseen.length ? tracker.unseen : tracker.recent;
     popupTitle.replaceChildren(icon('branch'), tracker.name);
     popupList.replaceChildren(...commits.map(commitItem));
     popup.showModal();
@@ -217,10 +219,11 @@ function openPopup(tracker) {
     renderTitle();
 }
 
-// The "3 new" button of one repo.
+// The button of one repo: "3 new", or "Last changes" when all are seen.
 function changeTracker(repo, name) {
     const button = el('button', { type: 'button', className: 'changes-button', hidden: true });
     const error = el('span', { className: 'changes-error', textContent: "Couldn't check for changes", hidden: true });
+    const updated = el('time', { className: 'updated', hidden: true });
     button.setAttribute('aria-haspopup', 'dialog');
     let commits = [];
     let limit = Infinity;
@@ -229,13 +232,25 @@ function changeTracker(repo, name) {
         repo,
         name,
         badge: el('div', { className: 'changes' }, button, error),
+        updated,
         unseen: [],
+        recent: [],
         render() {
             tracker.unseen = unseenCommits(repo, commits);
+            tracker.recent = commits.slice(0, RECENT_COUNT);
             const count = tracker.unseen.length;
-            button.textContent = `${count}${count >= limit ? '+' : ''} new`;
-            button.setAttribute('aria-label', `${button.textContent} changes in ${name}`);
-            button.hidden = count === 0;
+            const label = `${count}${count >= limit ? '+' : ''} new`;
+            button.textContent = count ? label : 'Last changes';
+            button.setAttribute('aria-label', count ? `${label} changes in ${name}` : `Last changes in ${name}`);
+            button.classList.toggle('has-new', count > 0);
+            button.hidden = commits.length === 0;
+            updated.hidden = commits.length === 0;
+            if (commits.length) {
+                const date = new Date(commits[0].date);
+                updated.dateTime = commits[0].date;
+                updated.textContent = date.toLocaleDateString('en', { dateStyle: 'medium' });
+                updated.title = `Last commit: ${date.toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' })}`;
+            }
         },
         update(result) {
             error.hidden = !result.error;
@@ -291,6 +306,7 @@ function cell(app) {
     }
     const github = repoLink(app.repo);
     if (github) links.append(github);
+    if (tracker) links.append(tracker.updated);
 
     return el(
         'article',

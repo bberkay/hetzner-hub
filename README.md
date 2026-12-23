@@ -19,8 +19,9 @@ one does need a rebuild.
 
 `repo` (`"owner/name"`) is optional too. It adds a GitHub link to the card and a
 "3 new" badge that opens a popup with the commits pushed to the default branch since
-you last opened it. The top-level `repo` does the same for the hub
-itself, in the page header.
+you last opened it. With nothing new, the badge reads "Last changes" and opens
+the 10 latest commits. The card also shows the date of the last commit. The top-level `repo` does the same for the hub
+itself, at the bottom of the page.
 
 The server reads the commits with `GITHUB_TOKEN` from `.env.prod`: a fine-grained
 token with **Contents: Read-only** on those repos. It checks GitHub at most every

@@ -69,21 +69,9 @@ h1 {
     line-height: 1.05;
 }
 
-.page-meta,
-#hub {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px 20px;
-}
-
-.page-meta {
-    margin-top: 12px;
-}
-
 #summary {
     min-height: 22px;
-    margin: 0;
+    margin: 12px 0 0;
     color: var(--muted);
     font-size: 15px;
 }
@@ -228,9 +216,17 @@ h1 {
     padding: 0;
     background: transparent;
     border: 0;
-    color: var(--purple);
+    color: var(--faint);
     font: inherit;
     cursor: pointer;
+}
+
+.changes-button:hover {
+    color: var(--text);
+}
+
+.changes-button.has-new {
+    color: var(--purple);
 }
 
 .changes-button:hover,
@@ -305,6 +301,8 @@ h1 {
     margin: 0;
     padding: 0;
     overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
     list-style: none;
 }
 
@@ -441,6 +439,7 @@ h1 {
 .links {
     display: flex;
     flex-wrap: wrap;
+    align-items: baseline;
     gap: 8px 20px;
     margin-top: auto;
     padding-top: 22px;
@@ -469,6 +468,38 @@ h1 {
     color: var(--text);
     text-decoration: underline;
     text-underline-offset: 4px;
+}
+
+.updated {
+    margin-left: auto;
+    color: var(--faint);
+    font-size: 12px;
+}
+
+/* ── Footer: the hub's own repo ─────────────── */
+
+#hub {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    margin-top: 44px;
+}
+
+#hub .link {
+    color: var(--faint);
+    font-size: 12px;
+}
+
+#hub .link:hover {
+    color: var(--text);
+}
+
+/* The dot belongs to what follows it, so it never shows on its own. */
+#hub .changes > *::before {
+    content: '·';
+    display: inline-block;
+    margin: 0 8px;
+    color: var(--faint);
 }
 
 :focus-visible {
