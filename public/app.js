@@ -1,7 +1,9 @@
 const grid = document.getElementById('apps');
 const status = document.getElementById('status');
 const summary = document.getElementById('summary');
+const hub = document.getElementById('hub');
 
+const REFRESH_MS = 5 * 60_000;
 const MASK = '••••••••';
 
 // Icon shapes are constants from this file, never config data.
@@ -11,6 +13,9 @@ const ICONS = {
     cross: '<path d="M6 6l12 12M18 6 6 18"/>',
     eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
     eyeOff: '<path d="M9.9 5.2A9.6 9.6 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3 3.9M6.3 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.2-1.5"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18"/>',
+    branch: '<circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="7" r="2.5"/><path d="M6 7.5v9M18 9.5c0 4-4 5-12 5"/>',
+    commit: '<circle cx="12" cy="12" r="4"/><path d="M12 2v6M12 16v6"/>',
+    merge: '<circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="14" r="2.5"/><path d="M6 7.5v9M6 7.5c0 4 4 6.5 9.5 6.5"/>',
     arrow: '<path d="M7 17 17 7M8.5 7H17v8.5"/>',
 };
 
@@ -123,7 +128,158 @@ function appIcon(name) {
     return img;
 }
 
+const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+
+function repoLink(repo) {
+    const url = repo ? safeUrl(`https://github.com/${repo}`) : null;
+    return url ? externalLink(url, 'GitHub', 'link') : null;
+}
+
+// The last commit seen in this browser, per repo.
+const seenKey = (repo) => `seen:${repo}`;
+
+function readSeen(repo) {
+    try {
+        return JSON.parse(localStorage.getItem(seenKey(repo)));
+    } catch {
+        return null;
+    }
+}
+
+function writeSeen(repo, { sha, date }) {
+    localStorage.setItem(seenKey(repo), JSON.stringify({ sha, date }));
+}
+
+function unseenCommits(repo, commits) {
+    const seen = readSeen(repo);
+    if (!seen) {
+        // First visit: start from here instead of calling all history new.
+        if (commits.length) writeSeen(repo, commits[0]);
+        return [];
+    }
+    const index = commits.findIndex((commit) => commit.sha === seen.sha);
+    if (index !== -1) return commits.slice(0, index);
+    // Too far back, or removed by a force push: go by date.
+    return commits.filter((commit) => Date.parse(commit.date) > Date.parse(seen.date));
+}
+
+function commitItem(commit) {
+    const url = safeUrl(commit.url);
+    const when = new Date(commit.date).toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' });
+    return el(
+        'li',
+        {},
+        el('span', { className: 'commit-icon', title: commit.merge ? 'Merge' : 'Commit' }, icon(commit.merge ? 'merge' : 'commit')),
+        el(
+            'div',
+            {},
+            url ? externalLink(url, commit.message, 'commit-message') : commit.message,
+            el(
+                'span',
+                { className: 'commit-meta' },
+                el('code', { textContent: commit.sha.slice(0, 7) }),
+                [commit.author, when].filter(Boolean).join(', '),
+            ),
+        ),
+    );
+}
+
+const trackers = [];
+
+// One popup for every repo, filled when it opens.
+const popupTitle = el('h2', { id: 'popup-title' });
+const popupList = el('ul', { className: 'commits' });
+const popupClose = el('button', { type: 'button', className: 'popup-close', title: 'Close' }, icon('cross'));
+const popup = el(
+    'dialog',
+    { className: 'popup' },
+    el('div', { className: 'popup-body' }, el('div', { className: 'popup-top' }, popupTitle, popupClose), popupList),
+);
+popup.setAttribute('aria-labelledby', 'popup-title');
+popupClose.setAttribute('aria-label', 'Close');
+document.body.append(popup);
+
+popupClose.addEventListener('click', () => popup.close());
+// The body fills the dialog, so a click on the dialog itself is the backdrop.
+popup.addEventListener('click', (event) => {
+    if (event.target === popup) popup.close();
+});
+
+function openPopup(tracker) {
+    const commits = tracker.unseen;
+    popupTitle.replaceChildren(icon('branch'), tracker.name);
+    popupList.replaceChildren(...commits.map(commitItem));
+    popup.showModal();
+    popupList.scrollTop = 0;
+    // Opening the list is what marks it as seen; it stays filled until closed.
+    writeSeen(tracker.repo, commits[0]);
+    tracker.render();
+    renderTitle();
+}
+
+// The "3 new" button of one repo.
+function changeTracker(repo, name) {
+    const button = el('button', { type: 'button', className: 'changes-button', hidden: true });
+    const error = el('span', { className: 'changes-error', textContent: "Couldn't check for changes", hidden: true });
+    button.setAttribute('aria-haspopup', 'dialog');
+    let commits = [];
+    let limit = Infinity;
+
+    const tracker = {
+        repo,
+        name,
+        badge: el('div', { className: 'changes' }, button, error),
+        unseen: [],
+        render() {
+            tracker.unseen = unseenCommits(repo, commits);
+            const count = tracker.unseen.length;
+            button.textContent = `${count}${count >= limit ? '+' : ''} new`;
+            button.setAttribute('aria-label', `${button.textContent} changes in ${name}`);
+            button.hidden = count === 0;
+        },
+        update(result) {
+            error.hidden = !result.error;
+            error.title = result.error || '';
+            // After a failed check, keep showing what was already found.
+            if (result.error) return;
+            ({ commits, limit } = result);
+            tracker.render();
+        },
+    };
+
+    button.addEventListener('click', () => openPopup(tracker));
+    trackers.push(tracker);
+    return tracker;
+}
+
+function renderTitle() {
+    const count = trackers.filter((tracker) => tracker.unseen.length > 0).length;
+    document.title = count ? `(${count}) Hub` : 'Hub';
+}
+
+async function loadChanges() {
+    let changes = {};
+    let failure = 'No answer for this repo';
+    try {
+        const response = await fetch(`${location.origin}/api/changes`);
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.error || `HTTP ${response.status}`);
+        changes = body.changes;
+    } catch (err) {
+        failure = err.message;
+    }
+    for (const tracker of trackers) tracker.update(changes[tracker.repo] || { error: failure });
+    renderTitle();
+}
+
+// Marked as seen in another tab.
+window.addEventListener('storage', () => {
+    for (const tracker of trackers) tracker.render();
+    renderTitle();
+});
+
 function cell(app) {
+    const tracker = app.repo ? changeTracker(app.repo, app.name || app.repo) : null;
     const url = safeUrl(app.url);
     const isPublic = app.visibility === 'public';
 
@@ -133,14 +289,21 @@ function cell(app) {
         const linkUrl = safeUrl(link.url);
         if (linkUrl) links.append(externalLink(linkUrl, link.label || linkUrl.host, 'link'));
     }
+    const github = repoLink(app.repo);
+    if (github) links.append(github);
 
     return el(
         'article',
         { className: 'cell' },
-        el('span', {
-            className: `badge ${isPublic ? 'public' : 'private'}`,
-            textContent: isPublic ? 'Public' : 'Private',
-        }),
+        el(
+            'div',
+            { className: 'cell-top' },
+            el('span', {
+                className: `badge ${isPublic ? 'public' : 'private'}`,
+                textContent: isPublic ? 'Public' : 'Private',
+            }),
+            tracker?.badge,
+        ),
         el('div', { className: 'title' }, appIcon(app.icon), el('h2', { textContent: app.name || 'Unnamed app' })),
         app.description ? el('p', { className: 'desc', textContent: app.description }) : null,
         ...(app.credentials || []).map(credentialBlock),
@@ -168,8 +331,14 @@ async function load() {
 
         grid.replaceChildren(...body.apps.map((app) => cell(app)));
         const privateCount = body.apps.filter((app) => app.visibility !== 'public').length;
-        summary.textContent = `${body.apps.length} apps, ${privateCount} private`;
+        summary.textContent = `${plural(body.apps.length, 'app')}, ${privateCount} private`;
+        if (body.repo) {
+            hub.append(repoLink(body.repo) || '', changeTracker(body.repo, 'Hub').badge);
+        }
         status.hidden = true;
+        // Separate from the cards, which work without GitHub.
+        loadChanges();
+        setInterval(loadChanges, REFRESH_MS);
     } catch (err) {
         status.textContent = `Could not load apps: ${err.message}`;
         status.classList.add('error');

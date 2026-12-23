@@ -17,6 +17,8 @@ services:
       # Every page and /api is behind HTTP Basic Auth with these credentials.
       HUB_USERNAME: ${HTTP_BASIC_AUTH_USERNAME:-}
       HUB_PASSWORD: ${HTTP_BASIC_AUTH_PASSWORD:-}
+      # Reads the latest commits of each app's repo for the "new changes" badges.
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
     # The directory is mounted, not the file: rsync replaces apps.json on each
     # deploy, and a single-file mount would keep showing the old one.
     volumes:

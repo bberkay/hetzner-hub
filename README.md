@@ -15,6 +15,19 @@ it just redeploy; no rebuild is needed.
 (lowercase letters, digits and dashes). Icons are part of the image, so adding
 one does need a rebuild.
 
+## GitHub links and new changes
+
+`repo` (`"owner/name"`) is optional too. It adds a GitHub link to the card and a
+"3 new" badge that opens a popup with the commits pushed to the default branch since
+you last opened it. The top-level `repo` does the same for the hub
+itself, in the page header.
+
+The server reads the commits with `GITHUB_TOKEN` from `.env.prod`: a fine-grained
+token with **Contents: Read-only** on those repos. It checks GitHub at most every
+5 minutes. What you have seen is stored in each browser separately.
+
+A badge means pushed to GitHub, not deployed to the server.
+
 ## Run locally
 
 ```bash

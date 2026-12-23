@@ -7,6 +7,7 @@
     --faint: #696969;
     --green: #4ade80;
     --red: #f87171;
+    --purple: #a78bfa;
     --metal: linear-gradient(180deg, #fff 0%, #d6d6d6 38%, #8a8a8a 100%);
     --sans: 'Geist', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
     --mono: 'Geist Mono', ui-monospace, 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
@@ -14,6 +15,10 @@
 
 * {
     box-sizing: border-box;
+}
+
+[hidden] {
+    display: none !important;
 }
 
 body {
@@ -64,9 +69,21 @@ h1 {
     line-height: 1.05;
 }
 
+.page-meta,
+#hub {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 20px;
+}
+
+.page-meta {
+    margin-top: 12px;
+}
+
 #summary {
     min-height: 22px;
-    margin: 12px 0 0;
+    margin: 0;
     color: var(--muted);
     font-size: 15px;
 }
@@ -193,6 +210,158 @@ h1 {
     font-size: 13.5px;
 }
 
+/* ── Changes ────────────────────────────────── */
+
+.cell-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+}
+
+.changes {
+    font-size: 12px;
+}
+
+.changes-button,
+.popup-close {
+    padding: 0;
+    background: transparent;
+    border: 0;
+    color: var(--purple);
+    font: inherit;
+    cursor: pointer;
+}
+
+.changes-button:hover,
+.commit-message:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+.changes-error {
+    color: var(--faint);
+}
+
+.popup {
+    width: min(460px, calc(100vw - 32px));
+    padding: 0;
+    background: #161616;
+    border: 1px solid var(--line);
+    color: var(--text);
+}
+
+.popup::backdrop {
+    background: rgb(0 0 0 / 0.65);
+}
+
+.popup-body {
+    padding: 24px;
+    font-size: 13px;
+}
+
+.popup-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+}
+
+.popup h2 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+}
+
+.popup h2 svg {
+    width: 18px;
+    height: 18px;
+    color: var(--purple);
+}
+
+.popup-close {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    color: var(--faint);
+}
+
+.popup-close:hover {
+    color: var(--text);
+}
+
+.popup-close svg {
+    width: 16px;
+    height: 16px;
+}
+
+.commits {
+    max-height: 50vh;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.commits li {
+    position: relative;
+    display: flex;
+    gap: 12px;
+    padding-bottom: 16px;
+}
+
+.commits li:last-child {
+    padding-bottom: 0;
+}
+
+/* The history line, from this icon down to the next one. */
+.commits li:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    top: 22px;
+    bottom: 2px;
+    left: 8px;
+    width: 1px;
+    background: var(--line);
+}
+
+.commit-icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 17px;
+    height: 20px;
+    color: var(--faint);
+}
+
+.commit-icon svg {
+    width: 16px;
+    height: 16px;
+}
+
+.commit-message {
+    color: var(--text);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.commit-meta {
+    display: block;
+    color: var(--faint);
+    font-size: 12px;
+}
+
+.commit-meta code {
+    margin-right: 8px;
+    color: var(--muted);
+    font: 11.5px var(--mono);
+}
+
 /* ── Credentials ────────────────────────────── */
 
 .cred {
@@ -271,7 +440,8 @@ h1 {
 
 .links {
     display: flex;
-    gap: 20px;
+    flex-wrap: wrap;
+    gap: 8px 20px;
     margin-top: auto;
     padding-top: 22px;
 }

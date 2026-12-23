@@ -1,8 +1,10 @@
 {
+    "repo": "owner/hetzner-hub",
     "apps": [
         {
             "name": "Private app",
             "icon": "my-app.svg",
+            "repo": "owner/my-app",
             "description": "Short description shown on the card.",
             "visibility": "private",
             "url": "https://my-app.CHANGE_ME.nip.io",
