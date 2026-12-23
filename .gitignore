@@ -1,0 +1,8 @@
+node_modules/
+.env
+*.log
+
+# Deployment secrets
+.env.prod
+# Every app's login lives here
+config/apps.json

@@ -1,0 +1,26 @@
+{
+    "apps": [
+        {
+            "name": "Private app",
+            "icon": "my-app.svg",
+            "description": "Short description shown on the card.",
+            "visibility": "private",
+            "url": "https://my-app.CHANGE_ME.nip.io",
+            "links": [{ "label": "Admin", "url": "https://my-app.CHANGE_ME.nip.io/admin" }],
+            "credentials": [
+                {
+                    "label": "HTTP auth",
+                    "username": "admin",
+                    "password": "CHANGE_ME",
+                    "note": "Optional note shown under the login."
+                }
+            ]
+        },
+        {
+            "name": "Public app",
+            "description": "No login needed.",
+            "visibility": "public",
+            "url": "https://example.com"
+        }
+    ]
+}

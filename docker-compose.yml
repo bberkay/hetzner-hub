@@ -1,0 +1,30 @@
+services:
+  hetzner-hub:
+    build:
+      context: .
+      target: release
+    image: ${APP_NAME:-hetzner-hub}
+    container_name: ${APP_NAME:-hetzner-hub}
+    restart: unless-stopped
+    # Node as PID 1 ignores SIGTERM; tini lets `docker compose down` stop it at once.
+    init: true
+    # Loopback only: the host nginx (setup.sh --env prod) is the public entrypoint.
+    ports:
+      - "127.0.0.1:${PORT:-3300}:3300"
+    environment:
+      HOST: 0.0.0.0
+      PORT: "3300"
+      # Every page and /api is behind HTTP Basic Auth with these credentials.
+      HUB_USERNAME: ${HTTP_BASIC_AUTH_USERNAME:-}
+      HUB_PASSWORD: ${HTTP_BASIC_AUTH_PASSWORD:-}
+    # The directory is mounted, not the file: rsync replaces apps.json on each
+    # deploy, and a single-file mount would keep showing the old one.
+    volumes:
+      - ./config:/app/config:ro
+    networks:
+      - hetzner-hub-network
+
+networks:
+  hetzner-hub-network:
+    name: hetzner-hub-network
+    driver: bridge
